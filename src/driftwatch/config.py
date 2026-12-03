@@ -171,3 +171,29 @@ class MonitoringConfig:
 
 
 DEFAULT_MONITORING_CONFIG = MonitoringConfig()
+
+
+# ---------------------------------------------------------------------------
+# API and persistence (Phase 5). Read from the environment; secrets are never
+# hardcoded.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ApiSettings:
+    database_url: str
+    storage_dir: Path  # where submitted datasets are stored as CSV
+    models_dir: Path  # model artifacts may only be registered from here
+    api_key: str | None  # if set, every endpoint except /health requires X-API-Key
+    max_rows_per_request: int
+
+    @classmethod
+    def from_env(cls) -> "ApiSettings":
+        storage = Path(os.environ.get("DRIFTWATCH_STORAGE_DIR", DATA_DIR / "store"))
+        return cls(
+            database_url=os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'driftwatch.db'}"),
+            storage_dir=storage,
+            models_dir=MODELS_DIR,
+            api_key=os.environ.get("DRIFTWATCH_API_KEY") or None,
+            max_rows_per_request=int(os.environ.get("DRIFTWATCH_MAX_ROWS", "50000")),
+        )

@@ -15,26 +15,33 @@ dataset.
 | 1 | Environment, dataset acquisition, feature schema | **Done** |
 | 2 | Baseline model (logistic regression, random forest) | **Done** |
 | 3 | Statistical detection engine (KS, PSI, chi-square, …) | **Done** |
-| 4 | Drift simulation and detector evaluation | Not started |
-| 5 | FastAPI backend and persistence | Not started |
+| 4 | Drift simulation and detector evaluation | **Done** |
+| 5 | FastAPI backend and persistence | **Done** |
 | 6 | Streamlit dashboard | Not started |
 | 7 | Docker, CI, deployment | Not started |
 | 8 | Documentation and write-up | Not started |
 
 Implemented so far:
 
-- a checksum-verified download pipeline, a loader for the dataset, and a
-  typed feature schema;
-- a stratified train/test/production-holdout split, with the training
-  partition saved as the versioned reference dataset;
-- a logistic-regression baseline and a random-forest comparison model,
-  saved as checksummed, versioned artifacts.
+- **Data and model:** a checksum-verified dataset pipeline and feature
+  schema; a stratified split with a versioned reference dataset; a
+  logistic-regression baseline (test ROC-AUC 0.754) and a random-forest
+  comparison, saved as checksummed artifacts. See [docs/model.md](docs/model.md).
+- **Detection engine:** KS, PSI (implemented directly) and chi-square tests,
+  with Benjamini–Hochberg correction; prediction drift; performance tracking
+  against delayed labels; label-based concept-drift indicators; schema and
+  data-quality validation; a decision engine that gives each dimension its
+  own status and raises alerts with evidence. See
+  [docs/methodology.md](docs/methodology.md).
+- **Simulation and evaluation:** reproducible drift scenarios (none,
+  numerical, categorical, sudden, gradual, prediction, concept, data quality)
+  and a measured evaluation with confidence intervals. See
+  [docs/evaluation.md](docs/evaluation.md).
+- **API:** FastAPI with SQLAlchemy persistence (SQLite locally; PostgreSQL
+  through `DATABASE_URL`) and an optional API key. See [docs/api.md](docs/api.md)
+  and [docs/architecture.md](docs/architecture.md).
 
-Test ROC-AUC is 0.754 for logistic regression and 0.773 for the random
-forest. Recall for defaults is only about 33 % at the default 0.5 threshold.
-See [docs/model.md](docs/model.md).
-
-The detection engine, API and dashboard are not implemented yet.
+The dashboard, Docker, CI and deployment are not implemented yet.
 
 ## Setup
 
@@ -68,6 +75,26 @@ Splits the data, saves the reference dataset, cross-validates and trains both
 models, and saves them under `models/versions/`. See
 [docs/model.md](docs/model.md) for the decisions, results and limitations.
 
+## Running the API
+
+```bash
+uvicorn driftwatch.api.main:app --port 8000
+```
+
+Then open http://127.0.0.1:8000/docs. To feed it simulated traffic:
+
+```bash
+python scripts/simulate_production.py --scenario limit_bal_increase --windows 3
+```
+
+## Evaluating the detectors
+
+```bash
+python scripts/evaluate_detectors.py
+```
+
+Takes about 8 minutes, and regenerates `docs/evaluation.md`.
+
 ## Tests
 
 ```bash
@@ -75,28 +102,28 @@ pytest
 ```
 
 Tests marked `requires_data` run against the real dataset and the trained
-models. They are skipped if those have not been produced.
+models. They are skipped if those have not been produced. The API tests use
+a temporary database and a small synthetic model, so they always run.
 
 ## Layout
 
 ```
 src/driftwatch/
-  config.py            paths and dataset provenance
-  ingestion/
-    loader.py          download + checksum, parsing, canonical columns
-    schema.py          FeatureSpec / DatasetSchema, credit-default schema
-  modeling/
-    split.py           stratified, deterministic partitioning
-    preprocessing.py   category merges + encoding as a sklearn pipeline
-    train.py           model definitions, cross-validation
-    evaluation.py      binary classification metrics (reused for monitoring)
-    artifacts.py       versioned, checksummed model save/load
-scripts/
-  download_data.py
-  train_model.py
+  config.py            paths, decisions, monitoring thresholds, API settings
+  ingestion/           loader, schema, schema validator
+  modeling/            split, preprocessing, training, evaluation, artifacts
+  detection/           KS, PSI, chi-square, BH correction, prediction and concept drift
+  monitoring/          data quality gate, performance, Monitor orchestrator
+  alerts/              decision engine and alerts
+  simulation/          drift generator, scenario catalogue, evaluation harness
+  database/            SQLAlchemy models, session, repository
+  services/            registry and monitoring services used by the API
+  api/                 FastAPI app, routes, Pydantic schemas
+scripts/               download_data, train_model, evaluate_detectors, simulate_production
 tests/unit/            no network or data needed
-tests/integration/     run against the downloaded dataset
-docs/dataset.md, docs/model.md
+tests/integration/     real dataset, trained models, API end to end
+tests/evaluation/      statistical smoke tests on real data
+docs/                  dataset, model, methodology, evaluation, api, architecture
 ```
 
 The code lives in a `driftwatch` package under `src/` (the "src layout") so

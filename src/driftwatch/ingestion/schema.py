@@ -216,3 +216,6 @@ CREDIT_DEFAULT_SCHEMA = DatasetSchema(
     version="1.0",
     features=_credit_default_features(),
 )
+
+# Schemas a model artifact may declare, by name.
+SCHEMAS: dict[str, DatasetSchema] = {CREDIT_DEFAULT_SCHEMA.name: CREDIT_DEFAULT_SCHEMA}

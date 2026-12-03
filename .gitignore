@@ -15,6 +15,9 @@ data/raw/
 data/processed/
 data/reference/
 data/simulated/
+data/store/
+data/*.db
+*.sqlite
 models/versions/
 models/training_report_*.json
 
