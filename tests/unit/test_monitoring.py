@@ -238,3 +238,21 @@ def test_monitor_scores_only_complete_rows(monitor):
     report = monitor.run(batch)
     assert report["prediction_drift"]["n_unscored_rows"] == 20
     assert report["prediction_drift"]["n_current"] == 580
+
+
+def _pred(psi, rate_change, p=1e-6):
+    return {"status": "ok", "ks": {"p_value": p}, "positive_rate_p_value": p, "psi": {"drift_score": psi},
+            "positive_rate_change": rate_change, "reference_positive_rate": 0.12,
+            "current_positive_rate": 0.12 + rate_change, "reference_mean_probability": 0.22,
+            "current_mean_probability": 0.23}
+
+
+def test_prediction_drift_needs_significance_and_magnitude():
+    tiny = decide(_report(prediction_drift=_pred(0.015, 0.005)), CFG)
+    assert tiny.statuses["prediction_drift"] is Severity.HEALTHY  # significant but immaterial
+    moderate = decide(_report(prediction_drift=_pred(0.12, 0.02)), CFG)
+    assert moderate.statuses["prediction_drift"] is Severity.WARNING
+    big_rate = decide(_report(prediction_drift=_pred(0.05, 0.11)), CFG)
+    assert big_rate.statuses["prediction_drift"] is Severity.CRITICAL
+    not_significant = decide(_report(prediction_drift=_pred(0.3, 0.2, p=0.4)), CFG)
+    assert not_significant.statuses["prediction_drift"] is Severity.HEALTHY

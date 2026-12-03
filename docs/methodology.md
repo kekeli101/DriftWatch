@@ -56,7 +56,11 @@ feature drifts when its adjusted p-value ≤ α.
 **Prediction drift.** The model's probabilities on the reference data are
 the baseline. The checks are KS and PSI on the probabilities, and a 2 × 2
 chi-square test on the positive-prediction rate; the two p-values are
-BH-adjusted together. The reference probabilities are in-sample, on the
+BH-adjusted together. A shift raises an alert only if it is both significant
+and material. Testing showed that a 10 % credit-limit increase makes the
+probability distribution significantly different at n = 1,000 while moving
+PSI by only 0.015, too small to act on. Such a shift is still recorded in the
+report (`detected: true`, `material: false`). The reference probabilities are in-sample, on the
 training data. For a regularised logistic regression on 18,000 rows the
 optimism is small, but it is not zero.
 
@@ -91,7 +95,7 @@ and it does not mask other dimensions.
 |---|---|---|---|
 | Data quality | Batch WARNING (any issue) | Batch REJECTED | – |
 | Data drift | ≥ 1 feature with q ≤ α | Any drifted feature with PSI ≥ 0.25, or ≥ 3 drifted features | Batch rejected or nothing testable |
-| Prediction drift | BH-adjusted p ≤ α | PSI ≥ 0.25 or Δ positive rate ≥ 10 points | No model or too few rows |
+| Prediction drift | BH-adjusted p ≤ α **and** material change (PSI ≥ 0.10 or Δ positive rate ≥ 5 points) | PSI ≥ 0.25 or Δ positive rate ≥ 10 points | No model or too few rows |
 | Performance | Drop ≥ warning limit (AUC 0.03, F1 0.05, recall 0.05) | Drop ≥ critical limit (AUC 0.07, F1 0.10, recall 0.10) | Too few labels |
 | Concept drift | ≥ 1 flagged segment | ≥ 3 flagged segments | Too few labels |
 

@@ -158,10 +158,14 @@ def _prediction_drift(report: dict, cfg: MonitoringConfig) -> tuple[Severity, Al
     q = benjamini_hochberg(p_values) if p_values else []
     detected = bool(len(q) and min(q) <= t.alpha)
     pd_["detected"] = detected
-    if not detected:
-        return Severity.HEALTHY, None
     psi = (pd_["psi"] or {}).get("drift_score") or 0.0
     rate_change = abs(pd_["positive_rate_change"] or 0.0)
+    # Significance alone is not enough: with large batches, shifts too small to
+    # matter become significant. Alert only if the change also has magnitude.
+    material = psi >= t.psi_moderate or rate_change >= t.positive_rate_change_warning
+    pd_["material"] = material
+    if not (detected and material):
+        return Severity.HEALTHY, None
     critical = psi >= t.psi_high or rate_change >= t.positive_rate_change_critical
     status = Severity.CRITICAL if critical else Severity.WARNING
     desc = (
