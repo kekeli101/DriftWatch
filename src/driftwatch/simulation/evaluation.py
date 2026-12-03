@@ -4,8 +4,10 @@ Measures (spec section 15.3):
 
 * false-positive rate under no drift, per monitoring dimension;
 * detection recall per scenario, magnitude and batch size;
-* precision for transformation scenarios, where exactly the injected
-  feature changed;
+* false discoveries for transformation scenarios, where exactly the injected
+  feature changed: the mean per-batch false discovery proportion (the
+  quantity Benjamini–Hochberg controls) and the share of batches with any
+  false flag;
 * detection delay for sudden and gradual drift sequences;
 * data-quality failure detection;
 * execution latency and peak memory.
@@ -113,7 +115,8 @@ class Evaluator:
                 for m in sc.magnitudes:
                     self.progress(f"{sid} n={n} m={m}")
                     hits = target_feature_hits = other_dims = 0
-                    flagged_affected = flagged_total = 0
+                    fdp: list[float] = []  # per-batch false discovery proportion
+                    batches_with_false_flag = 0
                     for t in range(trials):
                         b = sc.build(self.gen, n, _seed(2, zlib.crc32(sid.encode()), n, int(round(m * 1000)), t), m)
                         r = self._run(b)
@@ -124,14 +127,18 @@ class Evaluator:
                             affected = [f for f in b.metadata["affected_features"] if f in drifted]
                             hit = hit and bool(affected)
                             target_feature_hits += bool(affected)
-                            flagged_affected += len(affected)
-                            flagged_total += len(drifted)
+                            false_flags = len(drifted) - len(affected)
+                            batches_with_false_flag += false_flags > 0
+                            # FDP = V / max(R, 1): a batch with no flags counts as 0, as in BH.
+                            fdp.append(false_flags / max(len(drifted), 1))
                         if dim == "concept_drift":
                             other_dims += flagged(r, "data_drift")
                         hits += hit
                     row = {"n": n, "magnitude": m, "recall": proportion(hits, trials)}
                     if sc.category == "data_drift" and sc.scenario_id != "education_graduate_share":
-                        row["precision"] = proportion(flagged_affected, flagged_total) if flagged_total else None
+                        # Only the injected feature changed, so any other flag is false.
+                        row["false_discovery_rate"] = float(np.mean(fdp)) if fdp else None
+                        row["batches_with_false_flag"] = proportion(batches_with_false_flag, trials)
                     if sc.category == "concept_drift":
                         row["data_drift_false_flag_rate"] = proportion(other_dims, trials)
                     out[sid]["results"].append(row)

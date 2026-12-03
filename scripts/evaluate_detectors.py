@@ -68,18 +68,30 @@ def render(results: dict) -> str:
     lines += ["", "## Detection recall", "",
               "Recall is the share of drifted batches in which the scenario's dimension raised "
               "WARNING or CRITICAL. For data-drift scenarios the injected feature must also be "
-              "among the flagged ones. Precision (transform scenarios only) is the share of "
-              "flagged features that were actually modified.", ""]
+              "among the flagged ones.", "",
+              "For transformation scenarios only the injected feature changes, so any other "
+              "flagged feature is a false discovery. *FDR* is the mean per-batch false discovery "
+              "proportion V / max(R, 1), counting batches with no flags as 0; this is the quantity "
+              "Benjamini–Hochberg controls at α = 0.05. *Batches with a "
+              "false flag* is how often at least one untouched feature was flagged. False flags "
+              "cluster, because correlated features (the monthly bill and payment amounts) "
+              "deviate together in an unusual sample, so pooling flags across batches would "
+              "overstate the error rate.", ""]
     for sid, sc in results["recall"].items():
         lines += [f"### {sid}", "", f"{sc['description']}. Magnitude: {sc['magnitude_label']}.", ""]
-        extra = "precision" if any("precision" in r for r in sc["results"]) else (
-            "data_drift_false_flag_rate" if sc["category"] == "concept_drift" else None)
-        header = "| n | magnitude | recall |" + (f" {extra.replace('_', ' ')} |" if extra else "")
-        lines += [header, "|---|---|---|" + ("---|" if extra else "")]
+        has_fdr = any("false_discovery_rate" in r for r in sc["results"])
+        is_concept = sc["category"] == "concept_drift"
+        header = "| n | magnitude | recall |"
+        header += " FDR | batches with a false flag |" if has_fdr else (" data-drift false flags |" if is_concept else "")
+        cols = 3 + (2 if has_fdr else 1 if is_concept else 0)
+        lines += [header, "|" + "---|" * cols]
         for r in sc["results"]:
             row = f"| {r['n']} | {r['magnitude']} | {pct(r['recall'])} |"
-            if extra:
-                row += f" {pct(r.get(extra))} |"
+            if has_fdr:
+                fdr = r.get("false_discovery_rate")
+                row += f" {'–' if fdr is None else f'{fdr:.1%}'} | {pct(r.get('batches_with_false_flag'))} |"
+            elif is_concept:
+                row += f" {pct(r.get('data_drift_false_flag_rate'))} |"
             lines.append(row)
         lines.append("")
     d = results["delays"]
