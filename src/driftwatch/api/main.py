@@ -5,7 +5,8 @@ Run locally:
 
 Configuration comes from the environment (``ApiSettings.from_env``):
 DATABASE_URL, DRIFTWATCH_STORAGE_DIR, DRIFTWATCH_MODELS_DIR,
-DRIFTWATCH_API_KEY, DRIFTWATCH_MAX_ROWS.
+DRIFTWATCH_API_KEY, DRIFTWATCH_MAX_ROWS, DRIFTWATCH_SIMULATION_SOURCE,
+DRIFTWATCH_LOG_LEVEL.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from driftwatch.api.routes import alerts, datasets, health, models, monitoring, 
 from driftwatch.config import ApiSettings
 from driftwatch.database.session import init_db, make_engine, session_factory
 from driftwatch.ingestion.loader import DatasetIntegrityError
+from driftwatch.logging_setup import configure_logging
 from driftwatch.services.errors import ServiceError
 from driftwatch.services.monitoring import MonitorCache
 
@@ -30,6 +32,7 @@ log = logging.getLogger("driftwatch.api")
 
 
 def create_app(settings: ApiSettings | None = None) -> FastAPI:
+    configure_logging()
     settings = settings or ApiSettings.from_env()
 
     @asynccontextmanager

@@ -179,6 +179,19 @@ DEFAULT_MONITORING_CONFIG = MonitoringConfig()
 # ---------------------------------------------------------------------------
 
 
+def normalise_database_url(url: str) -> str:
+    """Use the psycopg 3 driver for PostgreSQL URLs given without one.
+
+    Hosting platforms (Render, Heroku) hand out ``postgres://`` or
+    ``postgresql://`` URLs; SQLAlchemy would pick psycopg2 for the latter
+    and rejects the former.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 @dataclass(frozen=True)
 class ApiSettings:
     database_url: str
@@ -192,7 +205,8 @@ class ApiSettings:
     def from_env(cls) -> "ApiSettings":
         storage = Path(os.environ.get("DRIFTWATCH_STORAGE_DIR", DATA_DIR / "store"))
         return cls(
-            database_url=os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'driftwatch.db'}"),
+            database_url=normalise_database_url(
+                os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'driftwatch.db'}")),
             storage_dir=storage,
             models_dir=MODELS_DIR,
             api_key=os.environ.get("DRIFTWATCH_API_KEY") or None,

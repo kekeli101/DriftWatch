@@ -39,8 +39,10 @@ DIMENSIONS = [
 def api() -> ApiClient:
     """The API client. Tests inject one into session state before the first run."""
     if "api" not in st.session_state:
-        st.session_state.api = ApiClient(os.environ.get("DRIFTWATCH_API_URL", "http://127.0.0.1:8000"),
-                                         os.environ.get("DRIFTWATCH_API_KEY") or None)
+        url = os.environ.get("DRIFTWATCH_API_URL", "http://127.0.0.1:8000")
+        if "://" not in url:  # a bare host name, as Render's blueprint provides
+            url = f"https://{url}"
+        st.session_state.api = ApiClient(url, os.environ.get("DRIFTWATCH_API_KEY") or None)
     return st.session_state.api
 
 

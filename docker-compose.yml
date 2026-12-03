@@ -1,0 +1,61 @@
+# Local deployment: PostgreSQL, the API and the dashboard.
+#
+#   docker compose up --build
+#
+# API: http://localhost:8000/docs   Dashboard: http://localhost:8501
+# The first start downloads the UCI dataset and trains the models (a few
+# minutes); later starts reuse the volumes.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: driftwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-driftwatch}
+      POSTGRES_DB: driftwatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U driftwatch -d driftwatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    command: ["sh", "docker/start-api.sh"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://driftwatch:${POSTGRES_PASSWORD:-driftwatch}@db:5432/driftwatch
+      DRIFTWATCH_API_KEY: ${DRIFTWATCH_API_KEY:-}
+      DRIFTWATCH_DEMO: ${DRIFTWATCH_DEMO:-1}
+      DRIFTWATCH_LOG_LEVEL: ${DRIFTWATCH_LOG_LEVEL:-INFO}
+    volumes:
+      - data:/app/data
+      - models:/app/models
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/v1/health')"]
+      interval: 10s
+      timeout: 5s
+      start_period: 600s
+      retries: 5
+
+  dashboard:
+    build: .
+    command: ["sh", "docker/start-dashboard.sh"]
+    environment:
+      DRIFTWATCH_API_URL: http://api:8000
+      DRIFTWATCH_API_KEY: ${DRIFTWATCH_API_KEY:-}
+    ports:
+      - "8501:8501"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  data:
+  models:

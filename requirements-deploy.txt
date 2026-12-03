@@ -1,0 +1,3 @@
+# Runtime dependencies for deployment: the pinned set plus the PostgreSQL driver.
+-r requirements.txt
+psycopg[binary]==3.3.9

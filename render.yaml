@@ -1,0 +1,45 @@
+# Render blueprint: PostgreSQL, the API and the dashboard.
+# New > Blueprint in the Render dashboard, then point it at this repository.
+#
+# The API container runs scripts/bootstrap.py on start (dataset download,
+# training, registration). Render's free web services have no persistent
+# disk, so this repeats after each restart; the database keeps the history.
+databases:
+  - name: driftwatch-db
+    plan: free
+    databaseName: driftwatch
+    user: driftwatch
+
+services:
+  - type: web
+    name: driftwatch-api
+    runtime: docker
+    plan: free
+    dockerCommand: sh docker/start-api.sh
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: driftwatch-db
+          property: connectionString
+      - key: DRIFTWATCH_API_KEY
+        generateValue: true
+      - key: DRIFTWATCH_DEMO
+        value: "1"
+
+  - type: web
+    name: driftwatch-dashboard
+    runtime: docker
+    plan: free
+    dockerCommand: sh docker/start-dashboard.sh
+    envVars:
+      - key: DRIFTWATCH_API_URL
+        fromService:
+          type: web
+          name: driftwatch-api
+          property: host  # bare host name; the dashboard adds https://
+      - key: DRIFTWATCH_API_KEY
+        fromService:
+          type: web
+          name: driftwatch-api
+          envVarKey: DRIFTWATCH_API_KEY

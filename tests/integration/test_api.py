@@ -6,6 +6,8 @@ report, persistence, alerts), and retrieve history. It also checks persistence
 across an application restart.
 """
 
+import os
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -14,6 +16,8 @@ from fastapi.testclient import TestClient
 from driftwatch import config
 from driftwatch.api.main import create_app
 from driftwatch.config import ApiSettings
+from driftwatch.database.models import Base
+from driftwatch.database.session import make_engine
 from driftwatch.ingestion.schema import CREDIT_DEFAULT_SCHEMA as SCHEMA
 from driftwatch.modeling.artifacts import artifact_dir, save_model_artifact
 from driftwatch.modeling.evaluation import classification_metrics
@@ -45,8 +49,15 @@ def env(tmp_path_factory):
     }, artifact_dir(models_dir, "test_model", "1.0.0"))
     source = root / "holdout.csv"
     make_canonical_frame(2000, seed=22).to_csv(source, index=False)
+    # DRIFTWATCH_TEST_DATABASE_URL runs these tests on another database (CI uses
+    # PostgreSQL). Its tables are dropped first so every module starts clean.
+    database_url = os.environ.get("DRIFTWATCH_TEST_DATABASE_URL") or f"sqlite:///{root / 'db.sqlite'}"
+    if os.environ.get("DRIFTWATCH_TEST_DATABASE_URL"):
+        engine = make_engine(database_url)
+        Base.metadata.drop_all(engine)
+        engine.dispose()
     settings = ApiSettings(
-        database_url=f"sqlite:///{root / 'db.sqlite'}", storage_dir=root / "store",
+        database_url=database_url, storage_dir=root / "store",
         models_dir=models_dir, api_key=None, max_rows_per_request=10_000, simulation_source=source,
     )
     return {"settings": settings, "reference": train, "model": pipe}
