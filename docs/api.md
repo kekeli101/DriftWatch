@@ -60,10 +60,17 @@ Step by step:
 | POST | `/api/v1/labels` | Record outcomes for recorded predictions | 201 |
 | GET | `/api/v1/alerts` | Alerts (`model_id`, `status`, `severity`, paging) | 200 |
 | PATCH | `/api/v1/alerts/{id}` | Set status: `open`, `acknowledged` or `resolved` * | 200 |
+| GET | `/api/v1/monitoring/results/{id}/export` | Report as a download, `format=markdown` or `json` * | 200 |
+| GET | `/api/v1/monitoring/performance` | Performance metrics per labelled run (`model_id`) * | 200 |
+| GET | `/api/v1/simulations/scenarios` | Simulation scenario catalogue * | 200 |
+| POST | `/api/v1/simulations` | Generate a simulated batch from the holdout and monitor it * | 201 |
 
 \* Not in the specification's proposed list. Added because the dashboard and
-the simulation script need them, and because alerts have a resolution status
-that must be changeable.
+the simulation script need them, because alerts have a resolution status
+that must be changeable, and because the dashboard's simulation lab and report
+downloads need server-side endpoints. A simulated batch is stored as a
+production dataset with source `simulation:<scenario>` and `simulated: true`
+in its metadata and report.
 
 ## Request rules
 

@@ -51,7 +51,7 @@ def sidebar() -> None:
     current = st.session_state.get("model", {}).get("id")
     model_id = st.sidebar.selectbox("Model", ids, index=ids.index(current) if current in ids else 0,
                                     format_func=labels.get)
-    if current != model_id:
+    if current is not None and current != model_id:
         st.session_state.pop("run_id", None)
         st.session_state.pop("reference_id", None)
     st.session_state.model = next(m for m in models if m["id"] == model_id)
@@ -76,5 +76,8 @@ pages = [
     st.Page(str(HERE / "views" / "alerts.py"), title="Alerts & reports", icon="🔔"),
 ]
 nav = st.navigation(pages)
+# Deep link: ?run=<monitoring run id> selects that run (applied once per session).
+if "run" in st.query_params and st.session_state.get("_linked_run") != st.query_params["run"]:
+    st.session_state.run_id = st.session_state._linked_run = st.query_params["run"]
 sidebar()
 nav.run()

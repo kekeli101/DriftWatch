@@ -4,11 +4,12 @@ DriftWatch follows the layered design of spec section 5. Each layer depends
 only on the layers below it.
 
 ```
- Presentation    dashboard (Phase 6, not built)       scripts/simulate_production.py
+ Presentation    dashboard/ (Streamlit)                scripts/simulate_production.py
                           │ HTTP                                  │ HTTP
  API             api/  routes → deps → schemas (Pydantic)
                           │ calls
- Services        services/  registry · monitoring (runs, predictions, labels, alerts)
+ Services        services/  registry · monitoring (runs, predictions, labels, alerts) · simulation
+                 reporting.py (Markdown export of a stored report)
                      │                         │
  Persistence     database/  models · session · repository        CSV storage (data/store)
                      │
@@ -28,7 +29,7 @@ only on the layers below it.
 
 | Rule | How it is kept |
 |---|---|
-| The dashboard does no statistics | The dashboard is not built yet. It will call the API only. |
+| The dashboard does no statistics | `dashboard/` imports only Streamlit, Altair, pandas and httpx, and calls the REST API through `dashboard/client.py`. It only lays out numbers from stored reports. |
 | The API holds no mathematics | Routes validate requests and call `services/`. Services call `Monitor`. |
 | The detection engine does not depend on web frameworks | `detection/` and `monitoring/` import only numpy, pandas, SciPy and scikit-learn |
 | The alert engine consumes structured results | `decide(report, config)` takes the report dict. It never sees a DataFrame. |
@@ -63,4 +64,6 @@ only on the layers below it.
 | Statistical methods | `src/driftwatch/detection/`, documented in [methodology.md](methodology.md) |
 | Measured detector behaviour | [evaluation.md](evaluation.md) |
 | HTTP interface | [api.md](api.md) |
+| Dashboard | `dashboard/app.py`, pages in `dashboard/views/` |
+| Containers, CI, hosting | [deployment.md](deployment.md) |
 | Model and data decisions | [model.md](model.md), [dataset.md](dataset.md) |

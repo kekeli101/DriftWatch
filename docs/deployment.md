@@ -57,8 +57,8 @@ and survives. Render's free databases expire after a fixed period; check the cur
 3. dataset download, training and the tests that need the real data;
 4. a Docker image build and import check.
 
-The PostgreSQL step was run locally against PostgreSQL 16 (35 tests passed). The workflow file
-itself runs for the first time when this branch is pushed.
+The workflow passed on GitHub Actions on 2026-12-03, all steps included (download, training,
+real-data tests, image build).
 
 ## Not included
 

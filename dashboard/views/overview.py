@@ -25,7 +25,8 @@ if st.session_state.get("run_id") not in ids:
 
 def _label(run_id: str) -> str:
     r = next(x for x in items if x["id"] == run_id)
-    return f"{str(r['started_at'])[:16].replace('T', ' ')} · {r.get('monitoring_window') or '–'} · {status_text(r['overall_status'])}"
+    return (f"{str(r['started_at'])[:16].replace('T', ' ')} · {r.get('monitoring_window') or '–'} · "
+            f"{status_text(r['overall_status'])} · run {r['id'][:8]}")
 
 
 st.selectbox("Monitoring run", ids, key="run_id", format_func=_label,

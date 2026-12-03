@@ -101,3 +101,13 @@ def test_alert_can_be_acknowledged(client, seeded):  # noqa: F811
     no_errors(at)
     after = client.get(f"{API}/alerts", params={"status": "open"}).json()["total"]
     assert after == before - 1
+
+
+def test_run_deep_link_selects_that_run(client, seeded):  # noqa: F811
+    oldest = client.get(f"{API}/monitoring/results", params={"model_id": seeded["model_id"]}).json()["items"][-1]
+    at = app(client)
+    at.query_params["run"] = oldest["id"]
+    at.run()
+    no_errors(at)
+    assert at.session_state["run_id"] == oldest["id"]
+    assert oldest["id"][:8] in text(at)
