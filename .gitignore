@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+
+# Data and artifacts: reproduced by scripts, never committed
+data/raw/
+data/processed/
+data/reference/
+data/simulated/
+models/**/*.joblib
+models/**/*.pkl
+
+# Secrets and local config
+.env
+.env.*
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+.ipynb_checkpoints/
