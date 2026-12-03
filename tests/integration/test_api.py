@@ -43,9 +43,11 @@ def env(tmp_path_factory):
         "schema": {"name": SCHEMA.name, "version": SCHEMA.version}, "decision_threshold": 0.5,
         "excluded_features": ["sex"], "metrics": {"test": metrics},
     }, artifact_dir(models_dir, "test_model", "1.0.0"))
+    source = root / "holdout.csv"
+    make_canonical_frame(2000, seed=22).to_csv(source, index=False)
     settings = ApiSettings(
         database_url=f"sqlite:///{root / 'db.sqlite'}", storage_dir=root / "store",
-        models_dir=models_dir, api_key=None, max_rows_per_request=10_000,
+        models_dir=models_dir, api_key=None, max_rows_per_request=10_000, simulation_source=source,
     )
     return {"settings": settings, "reference": train, "model": pipe}
 
@@ -279,3 +281,47 @@ def test_api_key_enforced_when_configured(env, tmp_path):
         assert c.get(f"{API}/models").status_code == 401
         assert c.get(f"{API}/models", headers={"X-API-Key": "wrong"}).status_code == 401
         assert c.get(f"{API}/models", headers={"X-API-Key": "s3cret"}).status_code == 200
+
+
+# --- dashboard support: export, performance history, simulation lab -------------------
+
+def test_report_export(client, registered):
+    run_id = client.get(f"{API}/monitoring/results").json()["items"][0]["id"]
+    md = client.get(f"{API}/monitoring/results/{run_id}/export")
+    assert md.status_code == 200 and md.headers["content-type"].startswith("text/markdown")
+    assert md.text.startswith(f"# DriftWatch monitoring report {run_id}") and "## Feature drift" in md.text
+    assert "attachment" in md.headers["content-disposition"]
+    js = client.get(f"{API}/monitoring/results/{run_id}/export", params={"format": "json"})
+    assert js.json()["id"] == run_id
+
+
+def test_performance_history(client, registered):
+    series = client.get(f"{API}/monitoring/performance", params={"model_id": registered["model_id"]}).json()
+    assert {p["metric"] for p in series} >= {"roc_auc", "f1", "recall"}
+    assert all(p["sample_count"] >= 200 for p in series)
+    assert client.get(f"{API}/monitoring/performance", params={"model_id": 999}).status_code == 404
+
+
+def test_scenario_catalogue(client):
+    ids = {s["scenario_id"] for s in client.get(f"{API}/simulations/scenarios").json()}
+    assert {"no_drift", "limit_bal_increase", "downturn_concept"} <= ids
+
+
+def test_simulation_lab_run_is_marked_simulated(client, registered):
+    r = client.post(f"{API}/simulations", json={
+        "model_id": registered["model_id"], "reference_dataset_id": registered["reference_id"],
+        "scenario_id": "age_increase", "magnitude": 0.3, "n": 800, "seed": 1, "with_labels": True})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["report"]["simulated"] is True
+    assert "age" in body["report"]["data_drift"]["drifted_features"]
+    assert body["report"]["performance"]["available"] is True
+    ds = client.get(f"{API}/datasets/{body['production_dataset_id']}").json()
+    assert ds["simulated"] is True and ds["source"] == "simulation:age_increase"
+
+
+def test_simulation_rejects_unknown_scenario(client, registered):
+    r = client.post(f"{API}/simulations", json={
+        "model_id": registered["model_id"], "reference_dataset_id": registered["reference_id"],
+        "scenario_id": "meteor", "magnitude": 1})
+    assert r.status_code == 422

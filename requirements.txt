@@ -1,5 +1,6 @@
 # Pinned runtime dependencies (tested with Python 3.12.13).
 # Ranges for the installable package are in pyproject.toml.
+altair==6.3.0
 fastapi==0.165.1
 httpx==0.29.0
 numpy==2.5.5
@@ -9,4 +10,5 @@ python-calamine==0.10.0
 scikit-learn==1.9.1
 scipy==1.18.1
 sqlalchemy==2.1.9
+streamlit==1.68.0
 uvicorn==0.55.0

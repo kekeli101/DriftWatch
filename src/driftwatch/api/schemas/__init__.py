@@ -195,3 +195,30 @@ class AlertList(BaseModel):
 
 class AlertUpdate(BaseModel):
     status: Literal["open", "acknowledged", "resolved"]
+
+
+class PerformancePoint(BaseModel):
+    monitoring_run_id: str
+    started_at: datetime
+    monitoring_window: str | None
+    metric: str
+    value: float
+    sample_count: int
+
+
+class ScenarioOut(BaseModel):
+    scenario_id: str
+    description: str
+    category: str
+    magnitude_label: str
+    magnitudes: list[float]
+
+
+class SimulationRequest(BaseModel):
+    model_id: int
+    reference_dataset_id: int
+    scenario_id: str
+    magnitude: float = Field(ge=0, le=10)
+    n: int = Field(default=1000, ge=50, le=20000)
+    seed: int = Field(default=0, ge=0)
+    with_labels: bool = False

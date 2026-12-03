@@ -186,6 +186,7 @@ class ApiSettings:
     models_dir: Path  # model artifacts may only be registered from here
     api_key: str | None  # if set, every endpoint except /health requires X-API-Key
     max_rows_per_request: int
+    simulation_source: Path | None = None  # untouched holdout used by the simulation lab
 
     @classmethod
     def from_env(cls) -> "ApiSettings":
@@ -196,4 +197,8 @@ class ApiSettings:
             models_dir=MODELS_DIR,
             api_key=os.environ.get("DRIFTWATCH_API_KEY") or None,
             max_rows_per_request=int(os.environ.get("DRIFTWATCH_MAX_ROWS", "50000")),
+            simulation_source=Path(os.environ.get(
+                "DRIFTWATCH_SIMULATION_SOURCE",
+                PROCESSED_DATA_DIR / "splits" / "production_holdout_v1.csv",
+            )),
         )

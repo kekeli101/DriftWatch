@@ -159,3 +159,20 @@ def set_alert_status(alert: Alert, status: str, when: datetime) -> Alert:
     alert.status = status
     alert.resolved_at = when if status == "resolved" else None
     return alert
+
+
+def performance_series(s: Session, model_id: int, limit: int = 500) -> list[dict[str, Any]]:
+    """Performance metrics per completed run, oldest first."""
+    rows = s.execute(
+        select(MonitoringRun.id, MonitoringRun.started_at, MonitoringRun.monitoring_window,
+               PerformanceMetric.metric_name, PerformanceMetric.metric_value, PerformanceMetric.sample_count)
+        .join(PerformanceMetric, PerformanceMetric.monitoring_run_id == MonitoringRun.id)
+        .where(MonitoringRun.model_id == model_id)
+        .order_by(MonitoringRun.started_at.desc())
+        .limit(limit * 6)
+    ).all()
+    return [
+        {"monitoring_run_id": r[0], "started_at": r[1], "monitoring_window": r[2],
+         "metric": r[3], "value": r[4], "sample_count": r[5]}
+        for r in reversed(rows)
+    ]

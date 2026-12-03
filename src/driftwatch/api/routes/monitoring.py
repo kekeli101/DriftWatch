@@ -1,11 +1,22 @@
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy.orm import Session
 
 from driftwatch.api.deps import get_cache, get_session, get_settings
-from driftwatch.api.schemas import MonitoringReport, MonitoringRunList, MonitoringRunRequest, MonitoringRunSummary
+from driftwatch.api.schemas import (
+    MonitoringReport,
+    MonitoringRunList,
+    MonitoringRunRequest,
+    MonitoringRunSummary,
+    PerformancePoint,
+)
 from driftwatch.config import ApiSettings
 from driftwatch.database import repository as repo
+from driftwatch.reporting import report_to_markdown
 from driftwatch.services import monitoring as svc
+from driftwatch.services.registry import get_model_or_404
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
 
@@ -35,3 +46,22 @@ def list_results(model_id: int | None = None, limit: int = Query(default=50, ge=
 def get_result(run_id: str, s: Session = Depends(get_session)):
     """Full monitoring report with all statistical evidence."""
     return _report(svc.get_run_or_404(s, run_id))
+
+
+@router.get("/results/{run_id}/export")
+def export_result(run_id: str, format: Literal["markdown", "json"] = "markdown", s: Session = Depends(get_session)):
+    """Download a report as Markdown or JSON."""
+    report = _report(svc.get_run_or_404(s, run_id))
+    filename = f"driftwatch-report-{run_id}"
+    if format == "json":
+        return JSONResponse(report.model_dump(mode="json"),
+                            headers={"Content-Disposition": f'attachment; filename="{filename}.json"'})
+    return PlainTextResponse(report_to_markdown(report.model_dump(mode="json")), media_type="text/markdown",
+                             headers={"Content-Disposition": f'attachment; filename="{filename}.md"'})
+
+
+@router.get("/performance", response_model=list[PerformancePoint])
+def performance_history(model_id: int, s: Session = Depends(get_session)):
+    """Labelled performance metrics per monitoring run, oldest first."""
+    get_model_or_404(s, model_id)
+    return repo.performance_series(s, model_id)

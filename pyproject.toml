@@ -22,7 +22,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dashboard = ["streamlit>=1.50", "altair>=5.4"]
+dev = ["pytest>=8", "streamlit>=1.50", "altair>=5.4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
