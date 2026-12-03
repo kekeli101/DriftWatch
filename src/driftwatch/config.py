@@ -80,3 +80,94 @@ CATEGORY_MERGES: dict[str, dict[int, int]] = {
 }
 
 DECISION_THRESHOLD = 0.5
+
+
+# ---------------------------------------------------------------------------
+# Monitoring thresholds (Phase 3). Every detector and rule reads its limits
+# from a MonitoringConfig instance; nothing is hardcoded in detector code.
+# The defaults are starting points to be calibrated by the Phase 4
+# evaluation, not universal constants.
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DriftThresholds:
+    alpha: float = 0.05  # false discovery rate across features (Benjamini-Hochberg)
+    psi_moderate: float = 0.10
+    psi_high: float = 0.25
+    psi_bins: int = 10
+    psi_epsilon: float = 1e-4  # floor for empty-bin proportions
+    min_samples: int = 50  # per side, below which a test is not run
+    chi2_min_expected: float = 5.0  # Cochran's rule
+    # WARNING if at least one feature drifts; CRITICAL if a feature has high
+    # PSI or at least this many features drift.
+    critical_feature_count: int = 3
+
+
+@dataclass(frozen=True)
+class PredictionDriftThresholds:
+    alpha: float = 0.05
+    psi_moderate: float = 0.10
+    psi_high: float = 0.25
+    positive_rate_change_warning: float = 0.05  # absolute change in share predicted positive
+    positive_rate_change_critical: float = 0.10
+
+
+@dataclass(frozen=True)
+class PerformanceThresholds:
+    min_labels: int = 200
+    min_positive_labels: int = 20
+    # Absolute drop relative to the model's baseline (recorded test metrics).
+    rules: tuple[tuple[str, float, float], ...] = (
+        # (metric, warning drop, critical drop)
+        ("roc_auc", 0.03, 0.07),
+        ("f1", 0.05, 0.10),
+        ("recall", 0.05, 0.10),
+    )
+
+
+@dataclass(frozen=True)
+class QualityThresholds:
+    missing_rate_warning: float = 0.0  # any missing value in a required column warns
+    missing_rate_reject: float = 0.20
+    invalid_rate_reject: float = 0.05  # out-of-range or wrong-type values, per column
+    unknown_category_rate_reject: float = 0.05  # for WARN-policy columns
+    duplicate_rate_warning: float = 0.01
+    min_rows: int = 1
+
+
+@dataclass(frozen=True)
+class ConceptDriftThresholds:
+    alpha: float = 0.05
+    min_segment_labels: int = 50
+    min_rate_change: float = 0.05  # absolute change in outcome rate within a segment
+
+
+@dataclass(frozen=True)
+class MonitoringConfig:
+    drift: DriftThresholds = DriftThresholds()
+    prediction: PredictionDriftThresholds = PredictionDriftThresholds()
+    performance: PerformanceThresholds = PerformanceThresholds()
+    quality: QualityThresholds = QualityThresholds()
+    concept: ConceptDriftThresholds = ConceptDriftThresholds()
+
+    def to_dict(self) -> dict:
+        from dataclasses import asdict
+
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "MonitoringConfig":
+        perf = dict(data.get("performance", {}))
+        if "rules" in perf:
+            perf["rules"] = tuple(tuple(r) for r in perf["rules"])
+        return cls(
+            drift=DriftThresholds(**data.get("drift", {})),
+            prediction=PredictionDriftThresholds(**data.get("prediction", {})),
+            performance=PerformanceThresholds(**perf),
+            quality=QualityThresholds(**data.get("quality", {})),
+            concept=ConceptDriftThresholds(**data.get("concept", {})),
+        )
+
+
+DEFAULT_MONITORING_CONFIG = MonitoringConfig()

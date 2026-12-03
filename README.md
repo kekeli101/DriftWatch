@@ -14,7 +14,7 @@ dataset.
 |---|---|---|
 | 1 | Environment, dataset acquisition, feature schema | **Done** |
 | 2 | Baseline model (logistic regression, random forest) | **Done** |
-| 3 | Statistical detection engine (KS, PSI, chi-square, …) | Not started |
+| 3 | Statistical detection engine (KS, PSI, chi-square, …) | **Done** |
 | 4 | Drift simulation and detector evaluation | Not started |
 | 5 | FastAPI backend and persistence | Not started |
 | 6 | Streamlit dashboard | Not started |
