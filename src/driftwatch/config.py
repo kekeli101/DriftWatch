@@ -56,3 +56,27 @@ UCI_CREDIT_DEFAULT = DatasetSource(
 
 PROCESSED_DATASET_FILENAME = "credit_default.csv"
 PROCESSED_METADATA_FILENAME = "credit_default.metadata.json"
+
+MODELS_DIR = Path(os.environ.get("DRIFTWATCH_MODELS_DIR", PROJECT_ROOT / "models"))
+
+
+# ---------------------------------------------------------------------------
+# Modelling decisions (Phase 2). Recorded in every model's metadata.
+# ---------------------------------------------------------------------------
+
+RANDOM_SEED = 42
+
+# Fractions of the full dataset. Stratified on the target.
+SPLIT_FRACTIONS = {"train": 0.60, "test": 0.20, "production_holdout": 0.20}
+
+# Protected attribute excluded from model inputs. It is still monitored.
+MODEL_EXCLUDED_FEATURES: tuple[str, ...] = ("sex",)
+
+# Undocumented category codes folded into the documented "others" code.
+# Applied inside the model pipeline so production data is treated identically.
+CATEGORY_MERGES: dict[str, dict[int, int]] = {
+    "education": {0: 4, 5: 4, 6: 4},
+    "marriage": {0: 3},
+}
+
+DECISION_THRESHOLD = 0.5

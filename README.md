@@ -13,7 +13,7 @@ dataset.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Environment, dataset acquisition, feature schema | **Done** |
-| 2 | Baseline model (logistic regression, random forest) | Not started |
+| 2 | Baseline model (logistic regression, random forest) | **Done** |
 | 3 | Statistical detection engine (KS, PSI, chi-square, …) | Not started |
 | 4 | Drift simulation and detector evaluation | Not started |
 | 5 | FastAPI backend and persistence | Not started |
@@ -21,9 +21,20 @@ dataset.
 | 7 | Docker, CI, deployment | Not started |
 | 8 | Documentation and write-up | Not started |
 
-So far the repository contains a checksum-verified download pipeline, a
-canonical loader for the dataset, and a typed feature schema that later
-phases (validator, detectors) will consume. Nothing else is implemented yet.
+Implemented so far:
+
+- a checksum-verified download pipeline, a loader for the dataset, and a
+  typed feature schema;
+- a stratified train/test/production-holdout split, with the training
+  partition saved as the versioned reference dataset;
+- a logistic-regression baseline and a random-forest comparison model,
+  saved as checksummed, versioned artifacts.
+
+Test ROC-AUC is 0.754 for logistic regression and 0.773 for the random
+forest. Recall for defaults is only about 33 % at the default 0.5 threshold.
+See [docs/model.md](docs/model.md).
+
+The detection engine, API and dashboard are not implemented yet.
 
 ## Setup
 
@@ -47,14 +58,24 @@ This downloads the archive into `data/raw/`, verifies its SHA-256, and writes
 git-ignored. See [docs/dataset.md](docs/dataset.md) for provenance, licence,
 schema and data findings.
 
+## Training the baseline model
+
+```bash
+python scripts/train_model.py
+```
+
+Splits the data, saves the reference dataset, cross-validates and trains both
+models, and saves them under `models/versions/`. See
+[docs/model.md](docs/model.md) for the decisions, results and limitations.
+
 ## Tests
 
 ```bash
 pytest
 ```
 
-Tests marked `requires_data` run against the real dataset and are skipped if
-it has not been downloaded.
+Tests marked `requires_data` run against the real dataset and the trained
+models. They are skipped if those have not been produced.
 
 ## Layout
 
@@ -64,10 +85,18 @@ src/driftwatch/
   ingestion/
     loader.py          download + checksum, parsing, canonical columns
     schema.py          FeatureSpec / DatasetSchema, credit-default schema
-scripts/download_data.py
+  modeling/
+    split.py           stratified, deterministic partitioning
+    preprocessing.py   category merges + encoding as a sklearn pipeline
+    train.py           model definitions, cross-validation
+    evaluation.py      binary classification metrics (reused for monitoring)
+    artifacts.py       versioned, checksummed model save/load
+scripts/
+  download_data.py
+  train_model.py
 tests/unit/            no network or data needed
 tests/integration/     run against the downloaded dataset
-docs/dataset.md
+docs/dataset.md, docs/model.md
 ```
 
 The code lives in a `driftwatch` package under `src/` (the "src layout") so

@@ -15,8 +15,8 @@ data/raw/
 data/processed/
 data/reference/
 data/simulated/
-models/**/*.joblib
-models/**/*.pkl
+models/versions/
+models/training_report_*.json
 
 # Secrets and local config
 .env
