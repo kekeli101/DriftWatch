@@ -55,3 +55,10 @@ jobs:
       - name: Smoke test
         run: |
           docker run --rm driftwatch:ci python -c "import driftwatch.api.main, streamlit; print('ok')"
+      - name: Build Render image (downloads data and trains at build time)
+        run: docker build -f Dockerfile.render -t driftwatch:render .
+      - name: Render image starts and serves the API
+        run: |
+          docker run -d --name api -e DATABASE_URL=sqlite:////tmp/dw.db -e PORT=8000 -p 8000:8000 driftwatch:render sh docker/start-api.sh
+          for i in $(seq 1 60); do curl -sf localhost:8000/api/v1/health && exit 0; sleep 2; done
+          docker logs api; exit 1

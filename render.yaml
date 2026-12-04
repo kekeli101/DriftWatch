@@ -1,9 +1,10 @@
 # Render blueprint: PostgreSQL, the API and the dashboard.
-# New > Blueprint in the Render dashboard, then point it at this repository.
+# In Render: New > Blueprint, connect this repository, pick this branch.
 #
-# The API container runs scripts/bootstrap.py on start (dataset download,
-# training, registration). Render's free web services have no persistent
-# disk, so this repeats after each restart; the database keeps the history.
+# Dockerfile.render downloads the dataset and trains the models at build time,
+# so a start only registers the model and reference data (about 2 minutes at
+# 0.1 CPU, measured locally under free-tier-like limits). The monitoring history
+# lives in PostgreSQL and survives restarts.
 databases:
   - name: driftwatch-db
     plan: free
@@ -15,6 +16,9 @@ services:
     name: driftwatch-api
     runtime: docker
     plan: free
+    branch: claude/clever-albattani-wv4db7
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
     dockerCommand: sh docker/start-api.sh
     healthCheckPath: /api/v1/health
     envVars:
@@ -31,13 +35,16 @@ services:
     name: driftwatch-dashboard
     runtime: docker
     plan: free
+    branch: claude/clever-albattani-wv4db7
+    dockerfilePath: ./Dockerfile  # needs no data or models
+    dockerContext: .
     dockerCommand: sh docker/start-dashboard.sh
     envVars:
+      # The API's public URL, e.g. https://driftwatch-api.onrender.com.
+      # Render asks for it when the blueprint is created; it is only known
+      # once Render has named the API service.
       - key: DRIFTWATCH_API_URL
-        fromService:
-          type: web
-          name: driftwatch-api
-          property: host  # bare host name; the dashboard adds https://
+        sync: false
       - key: DRIFTWATCH_API_KEY
         fromService:
           type: web

@@ -162,7 +162,7 @@ this, plus a Docker build, on every push.
 | Alerts with evidence; no automatic retraining | Done |
 | Docker, docker-compose with PostgreSQL | Done, verified locally |
 | CI | Done, passing on GitHub Actions |
-| Public deployment | **Not done.** `render.yaml` is ready but untested; no public URL |
+| Public deployment | **Not done.** `render.yaml` and `Dockerfile.render` are ready and were tested locally under free-tier-like limits, but not yet run on Render ([deployment.md](docs/deployment.md#render)) |
 | Comparison with an existing tool (e.g. Evidently) | **Not done** |
 | Demo video | **Not done** |
 
